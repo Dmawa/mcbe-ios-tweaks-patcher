@@ -1,0 +1,71 @@
+name: Build MCBE Tweaks Patcher IPA
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-ipa:
+    name: Build unsigned iOS patcher IPA
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: |
+          set -euxo pipefail
+          xcodebuild -version
+          SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
+          echo "SDK=$SDK"
+          echo "SDK=$SDK" >> "$GITHUB_ENV"
+
+      - name: Compile arm64 iOS app
+        run: |
+          set -euxo pipefail
+          xcrun --sdk iphoneos clang++ \
+            -target arm64-apple-ios15.0 \
+            -isysroot "$SDK" \
+            -std=c++17 -fobjc-arc -fblocks -O2 \
+            -Wall -Wextra -Wno-unused-parameter -Wno-unused-function -Wno-deprecated-declarations \
+            -I core \
+            core/MCBEPatcher.mm app/main.mm \
+            -framework UIKit -framework Foundation -framework UniformTypeIdentifiers \
+            -framework Security -lz \
+            -o /tmp/MCBETweaksPatcher
+          mkdir -p build/MCBETweaksPatcher.app
+          cp /tmp/MCBETweaksPatcher build/MCBETweaksPatcher.app/
+          cp app/Info.plist build/MCBETweaksPatcher.app/Info.plist
+          cp core/profiles.json build/MCBETweaksPatcher.app/profiles.json
+          chmod 755 build/MCBETweaksPatcher.app/MCBETweaksPatcher
+          chmod 644 build/MCBETweaksPatcher.app/Info.plist build/MCBETweaksPatcher.app/profiles.json
+          file build/MCBETweaksPatcher.app/MCBETweaksPatcher
+          otool -l build/MCBETweaksPatcher.app/MCBETweaksPatcher | sed -n '/LC_BUILD_VERSION/,+5p'
+          PLAT="$(otool -l build/MCBETweaksPatcher.app/MCBETweaksPatcher | awk '/LC_BUILD_VERSION/{f=1} f && $1=="platform"{print $2; exit}')"
+          echo "platform=$PLAT"
+          [ "$PLAT" = "2" ]
+          nm -u build/MCBETweaksPatcher.app/MCBETweaksPatcher | grep -q UIApplicationMain
+          ls -l build/MCBETweaksPatcher.app
+
+      - name: Package unsigned IPA
+        run: |
+          set -euxo pipefail
+          python3 tools/package_ipa.py build/MCBETweaksPatcher.app dist/MCBETweaksPatcher_unsigned.ipa
+          unzip -t dist/MCBETweaksPatcher_unsigned.ipa
+          unzip -l dist/MCBETweaksPatcher_unsigned.ipa
+          shasum -a 256 dist/MCBETweaksPatcher_unsigned.ipa | tee dist/SHA256SUMS
+          stat -c '%s %n' dist/MCBETweaksPatcher_unsigned.ipa 2>/dev/null || stat -f '%z %N' dist/MCBETweaksPatcher_unsigned.ipa
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: MCBETweaksPatcher-unsigned-ipa
+          path: |
+            dist/MCBETweaksPatcher_unsigned.ipa
+            dist/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 30

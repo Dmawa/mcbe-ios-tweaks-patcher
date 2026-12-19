@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "profiles": [
+    {
+      "id": "mcbe-ios-1.21.80",
+      "version": "1.21.80",
+      "build": "1.21.80.03",
+      "bundle_id": "com.mojang.minecraftpe",
+      "arch": "arm64",
+      "size": 192351728,
+      "sha256": "ced73b7ee7a024b3a453ea2ca6a0db97bd7704780d256cbc6c30747c6951b9b4",
+      "uuid": "506804bc-c144-356b-91cc-342c77bf25b5",
+      "pages": {
+        "17": {
+          "original": "ce97e06dd28b8c37950fe905c28c4365282a535c3e4bf1869f087c4ca536bf5f",
+          "patched": "e4aa4f21d3c5eeb4687b708034c689195d3b1772d1c96f4774f596bb0713b87d"
+        },
+        "4873": {
+          "original": "e1d349cc49755a654f5030eff665818104bddaf954d9aeb427e31fd46bebb505",
+          "patched": "2dfb7b498d9eba5f168ca6a3b5788d559b4c03ad21cb16be10a3db5d311cbbd8"
+        }
+      },
+      "tweaks": {
+        "cam": {
+          "page": 17,
+          "function": "0x100011948",
+          "target_hex": "1f2003d5",
+          "sites": [
+            {"va": "0x100011ae4", "file_offset": "0x11ae4"},
+            {"va": "0x100011ae8", "file_offset": "0x11ae8"},
+            {"va": "0x100011aec", "file_offset": "0x11aec"},
+            {"va": "0x100011af4", "file_offset": "0x11af4"},
+            {"va": "0x100011bf8", "file_offset": "0x11bf8"},
+            {"va": "0x100011bfc", "file_offset": "0x11bfc"}
+          ],
+          "patched_page_hash": "e4aa4f21d3c5eeb4687b708034c689195d3b1772d1c96f4774f596bb0713b87d"
+        },
+        "delay": {
+          "page": 4873,
+          "function": "0x101309510",
+          "target_hex": "e1031faa",
+          "sites": [
+            {
+              "va": "0x101309818",
+              "file_offset": "0x1309818",
+              "original_hex": "0100088b",
+              "original_instruction": "add x1, x0, x8"
+            },
+            {
+              "va": "0x101309b74",
+              "file_offset": "0x1309b74",
+              "original_hex": "0100088b",
+              "original_instruction": "add x1, x0, x8"
+            },
+            {
+              "va": "0x101309cf4",
+              "file_offset": "0x1309cf4",
+              "original_hex": "0100088b",
+              "original_instruction": "add x1, x0, x8"
+            }
+          ],
+          "alternate_sites": [
+            {
+              "va": "0x101309a38",
+              "file_offset": "0x1309a38",
+              "original_hex": "0100148b",
+              "original_instruction": "add x1, x0, x20",
+              "note": "reference mod left this path unmodified"
+            }
+          ],
+          "patched_page_hash": "2dfb7b498d9eba5f168ca6a3b5788d559b4c03ad21cb16be10a3db5d311cbbd8"
+        }
+      }
+    }
+  ]
+}
