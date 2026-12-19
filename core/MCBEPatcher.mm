@@ -1235,7 +1235,7 @@ static std::vector<Profile> parseProfiles(NSArray<NSDictionary*>* arr) {
                 if (![tw isKindOfClass:[NSDictionary class]]) continue;
                 ProfileTweak pt;
                 pt.page = int(nsUint(tw[@"page"]));
-                pt.function = strtoull([nsString(tw[@"function"]) UTF8String], nullptr, 0);
+                pt.function = nsUint(tw[@"function"]);
                 std::string targetHex = nsString(tw[@"target_hex"]);
                 std::string tb = hexToStdString(ns(targetHex));
                 pt.target.assign(tb.begin(), tb.end());
@@ -1245,8 +1245,8 @@ static std::vector<Profile> parseProfiles(NSArray<NSDictionary*>* arr) {
                     for (NSDictionary* s in sites) {
                         if (![s isKindOfClass:[NSDictionary class]]) continue;
                         ProfileSite ps;
-                        ps.va = strtoull([nsString(s[@"va"]) UTF8String], nullptr, 0);
-                        ps.fileOffset = strtoull([nsString(s[@"file_offset"]) UTF8String], nullptr, 0);
+                        ps.va = nsUint(s[@"va"]);
+                        ps.fileOffset = nsUint(s[@"file_offset"]);
                         if (s[@"original_hex"]) {
                             std::string ob = hexToStdString(s[@"original_hex"]);
                             ps.hasOriginal = true;
@@ -1764,6 +1764,16 @@ static void attachScanSub(TweakResult& primary, TweakResult& scan) {
     primary.scanSub = &scan;
 }
 
+struct PreparedInput {
+    bool isIPA = false;
+    std::string inputPath, kind, binaryPath, entryName;
+    uint64_t inputSize = 0;
+    AppInfo info;
+    TempDir tmp;
+    std::unique_ptr<ZipArchive> zip;
+    size_t mainEntryIndex = size_t(-1);
+};
+
 static Analysis analyzeBinary(const std::string& binaryPath, const PreparedInput* prep,
                               const std::vector<Profile>& profiles, const std::string& delayPolicy,
                               bool inspectMode) {
@@ -1951,7 +1961,7 @@ static NSMutableDictionary* reportFromAnalysis(const Analysis& a, const std::str
         @"delay": tweakDict(a.delaySelected, inspectMode),
     };
     NSMutableArray* planned = [NSMutableArray array];
-    for (TweakResult* r : {&a.camSelected, &a.delaySelected}) {
+    for (const TweakResult* r : {&a.camSelected, &a.delaySelected}) {
         for (const auto& c : r->changes) {
             NSMutableDictionary* cd = [NSMutableDictionary dictionary];
             cd[@"tweak"] = ns(c.tweak); cd[@"kind"] = ns(c.kind); cd[@"source"] = ns(c.source);
@@ -1968,16 +1978,6 @@ static NSMutableDictionary* reportFromAnalysis(const Analysis& a, const std::str
 // ---------------------------------------------------------------------------
 // File preparation and patching
 // ---------------------------------------------------------------------------
-
-struct PreparedInput {
-    bool isIPA = false;
-    std::string inputPath, kind, binaryPath, entryName;
-    uint64_t inputSize = 0;
-    AppInfo info;
-    TempDir tmp;
-    std::unique_ptr<ZipArchive> zip;
-    size_t mainEntryIndex = size_t(-1);
-};
 
 static NSDictionary* parsePlistData(NSData* data, NSString* plistName) {
     if (!data) return nil;
