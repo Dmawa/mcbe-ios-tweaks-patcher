@@ -184,7 +184,7 @@ static void writeFileRange(const std::string& path, uint64_t off, const void* p,
     catch (...) { close(fd); throw; }
 }
 static void copyRange(int inFd, uint64_t inOff, int outFd, uint64_t n) {
-    std::array<uint8_t, 1 << 20> buf{};
+    std::vector<uint8_t> buf(1 << 20);
     while (n) {
         size_t chunk = size_t(std::min<uint64_t>(n, buf.size()));
         preadAll(inFd, buf.data(), chunk, inOff);
@@ -1395,7 +1395,7 @@ public:
             uint64_t totalOut = 0;
             if (e.method == 0) {
                 if (e.compSize != e.uncompSize) throw PatchError("ZIP stored 条目大小不一致");
-                std::array<uint8_t, 1 << 20> buf{};
+                std::vector<uint8_t> buf(1 << 20);
                 uint64_t rem = e.compSize, off = dataOff;
                 while (rem) {
                     size_t n = size_t(std::min<uint64_t>(rem, buf.size()));
@@ -1408,7 +1408,7 @@ public:
                 z_stream zs{};
                 if (inflateInit2(&zs, -MAX_WBITS) != Z_OK) throw PatchError("zlib inflate 初始化失败");
                 uint64_t rem = e.compSize, inOff = dataOff;
-                std::array<uint8_t, 1 << 20> inBuf{}, outBuf{};
+                std::vector<uint8_t> inBuf(1 << 20), outBuf(1 << 20);
                 while (true) {
                     if (zs.avail_in == 0 && rem > 0) {
                         size_t n = size_t(std::min<uint64_t>(rem, inBuf.size()));
@@ -1472,7 +1472,7 @@ public:
         int out = ::open(outPath.c_str(), O_CREAT | O_TRUNC | O_WRONLY, 0644);
         if (out < 0) { close(in); throw PatchError("创建压缩临时文件失败"); }
         uncompSize = fileSizeOfFd(in);
-        std::array<uint8_t, 1 << 20> inBuf{}, outBuf{};
+        std::vector<uint8_t> inBuf(1 << 20), outBuf(1 << 20);
         z_stream zs{};
         if (deflateInit2(&zs, 6, Z_DEFLATED, -MAX_WBITS, 8, Z_DEFAULT_STRATEGY) != Z_OK) {
             close(in); close(out); throw PatchError("zlib deflate 初始化失败");
@@ -2083,7 +2083,7 @@ static std::string sha256FileChunked(const std::string& path) {
     int fd = ::open(path.c_str(), O_RDONLY);
     if (fd < 0) throw PatchError("打开输出文件失败");
     CC_SHA256_CTX ctx; CC_SHA256_Init(&ctx);
-    std::array<uint8_t, 1 << 20> buf{};
+    std::vector<uint8_t> buf(1 << 20);
     uint64_t off = 0, size = 0;
     try {
         size = fileSizeOfFd(fd);

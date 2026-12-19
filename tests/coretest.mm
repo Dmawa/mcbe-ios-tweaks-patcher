@@ -1,7 +1,21 @@
 #import <Foundation/Foundation.h>
 #import "MCBEPatcher.h"
+#include <pthread.h>
 
 static int failures = 0;
+static NSString *smallStackInput = nil;
+static NSString *smallStackProfiles = nil;
+static NSDictionary *smallStackReport = nil;
+
+static void *runInspectOnSmallStack(void *unused) {
+    (void)unused;
+    @autoreleasepool {
+        smallStackReport = [MCBEPatcher inspectPath:smallStackInput
+                                       profilesPath:smallStackProfiles
+                                           progress:nil];
+    }
+    return nullptr;
+}
 
 static void expect(BOOL condition, NSString *message) {
     if (!condition) {
@@ -124,6 +138,22 @@ int main(int argc, char **argv) {
         expect([twice[@"ok"] boolValue], @"applied input patch ok");
         expect([dict(twice[@"output"])[@"changed_bytes"] intValue] == 0, @"idempotent patch changed 0 bytes");
         expect([fm fileExistsAtPath:out3], @"idempotent output exists");
+
+        smallStackInput = join(dir, @"ready.ipa");
+        smallStackProfiles = emptyProfiles;
+        smallStackReport = nil;
+        pthread_attr_t attr;
+        pthread_t worker;
+        expect(pthread_attr_init(&attr) == 0, @"small stack attr init");
+        expect(pthread_attr_setstacksize(&attr, 512 * 1024) == 0, @"small stack size set to 512 KiB");
+        int created = pthread_create(&worker, &attr, runInspectOnSmallStack, nullptr);
+        expect(created == 0, @"small stack worker start");
+        pthread_attr_destroy(&attr);
+        if (created == 0) pthread_join(worker, nullptr);
+        expect([smallStackReport[@"ok"] boolValue], @"inspect IPA from 512 KiB worker stack");
+        smallStackInput = nil;
+        smallStackProfiles = nil;
+        smallStackReport = nil;
 
         for (NSString *p in cleanup) [fm removeItemAtPath:p error:nil];
         fprintf(stdout, "RESULT failures=%d\n", failures);
