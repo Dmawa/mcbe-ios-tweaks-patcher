@@ -106,7 +106,14 @@ int main(int argc, char **argv) {
         expect([dict(patchedAll[@"output"])[@"changed_bytes"] intValue] == 40, @"all changed 40 bytes");
         expect([dict(patchedAll[@"output"])[@"changed_ranges"] intValue] == 10, @"all changed 10 ranges");
         NSDictionary *after2 = [MCBEPatcher inspectPath:out2 profilesPath:emptyProfiles progress:nil];
-        expect(array(tweak(after2, @"delay")[@"sites"]).count == 4, @"all output has 4 delay sites");
+        NSDictionary *delayAfterAll = tweak(after2, @"delay");
+        NSArray *candsAfterAll = array(delayAfterAll[@"candidates"]);
+        BOOL allCandidatesApplied = candsAfterAll.count == 4;
+        for (NSDictionary *c in candsAfterAll) {
+            if (![c[@"state"] isEqualToString:@"applied"]) allCandidatesApplied = NO;
+        }
+        expect([delayAfterAll[@"state"] isEqualToString:@"applied"], @"all output delay applied");
+        expect(allCandidatesApplied, @"all output sees 4 applied delay candidates");
 
         NSDictionary *twice = [MCBEPatcher patchPath:out1
                                            outputPath:out3
