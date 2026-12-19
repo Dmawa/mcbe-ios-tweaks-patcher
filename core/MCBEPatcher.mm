@@ -288,7 +288,8 @@ static Insn decodeInsn(uint64_t addr, uint32_t w) {
     }
 
     // B / BL
-    if ((w & 0xFC000000U) == 0x14000000U || (w & 0x94000000U) == 0x94000000U) {
+    uint32_t bbOp = w & 0xFC000000U;
+    if (bbOp == 0x14000000U || bbOp == 0x94000000U) {
         bool bl = (w & 0x80000000U) != 0;
         int32_t imm26 = int32_t(w & 0x03FFFFFFU);
         if (imm26 & 0x02000000) imm26 |= int32_t(0xFC000000U);
@@ -1037,21 +1038,16 @@ static TweakResult analyzeCamFunction(const CodeImage& code, uint64_t fs) {
     }
     struct Group { std::vector<Insn> slots; };
     std::vector<Group> ga, gb;
-    int dbgImm = 0, dbgPrev = 0, dbgPre = 0;
-    int dbgRet = 0, dbgEpi = 0, dbgBl2 = 0, dbgTail = 0;
 
     for (int anchor = 0; anchor < int(insns.size()); anchor++) {
         if (!insns[anchor].hasImm7f7fffff) continue;
-        dbgImm++;
         int prev = -1;
         for (int k = anchor - 1; k >= std::max(-1, anchor - 11); k--) {
             if (insns[k].isUmaddlOrMadd) { prev = k; break; }
         }
         if (prev < 0) continue;
-        dbgPrev++;
         int preLen = anchor - prev - 1;
         if (preLen < 2 || !allStoreOrNop(insns, prev + 1, anchor)) continue;
-        dbgPre++;
         std::vector<Insn> slots;
         for (int k = prev + 1; k < anchor; k++) slots.push_back(insns[k]);
         int k = anchor + 1;
@@ -1064,29 +1060,21 @@ static TweakResult analyzeCamFunction(const CodeImage& code, uint64_t fs) {
 
     for (int retIdx = 0; retIdx < int(insns.size()); retIdx++) {
         if (!insns[retIdx].isRet) continue;
-        dbgRet++;
         auto epi = findEpilogueStart(insns, retIdx);
         if (!epi) continue;
-        dbgEpi++;
         int ws = std::max(0, *epi - 15);
         std::vector<int> bls;
         for (int k = ws; k < *epi; k++) if (insns[k].isBl) bls.push_back(k);
         if (bls.size() < 2) continue;
-        dbgBl2++;
         int lastBl = bls.back();
         std::vector<Insn> tail;
         for (int k = lastBl + 1; k < *epi; k++) tail.push_back(insns[k]);
         if (tail.empty() || !allStoreOrNop(insns, lastBl + 1, *epi)) continue;
-        dbgTail++;
         gb.push_back({tail});
     }
 
     if (ga.size() != 1 || gb.size() != 1) {
         out.state = "ambiguous"; out.usable = false;
-        out.notes.push_back("DBG imm=" + std::to_string(dbgImm) + " prev=" + std::to_string(dbgPrev) +
-                            " pre=" + std::to_string(dbgPre) + " ret=" + std::to_string(dbgRet) +
-                            " epi=" + std::to_string(dbgEpi) + " bl2=" + std::to_string(dbgBl2) +
-                            " tail=" + std::to_string(dbgTail));
         if (ga.size() != 1) out.notes.push_back("组 A 候选数=" + std::to_string(ga.size()));
         if (gb.size() != 1) out.notes.push_back("组 B 候选数=" + std::to_string(gb.size()));
         return out;
