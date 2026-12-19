@@ -1162,7 +1162,10 @@ static TweakResult detectCamScan(const CodeImage& code, const std::vector<ConstE
         return out;
     }
     out.state = "ambiguous"; out.usable = false;
-    for (const auto& r : results) if (r.function) out.functionCandidates.push_back(*r.function);
+    for (const auto& r : results) {
+        if (r.function) out.functionCandidates.push_back(*r.function);
+        out.notes.insert(out.notes.end(), r.notes.begin(), r.notes.end());
+    }
     out.notes.push_back("相机函数候选不唯一");
     return out;
 }
