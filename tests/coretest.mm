@@ -46,6 +46,10 @@ int main(int argc, char **argv) {
         expect([dict(ready[@"profile"])[@"matched"] boolValue] == NO, @"empty profile does not match");
         NSDictionary *rc = tweak(ready, @"cam");
         NSDictionary *rd = tweak(ready, @"delay");
+        if (![rc[@"state"] isEqualToString:@"ready"]) {
+            NSData *dump = [NSJSONSerialization dataWithJSONObject:rc options:NSJSONWritingPrettyPrinted error:nil];
+            fprintf(stderr, "CAM_READY_DUMP:\n%s\n", [[[NSString alloc] initWithData:dump encoding:NSUTF8StringEncoding] UTF8String]);
+        }
         expect([rc[@"state"] isEqualToString:@"ready"], @"ready cam state");
         expect([rc[@"source"] isEqualToString:@"scan"], @"ready cam uses scan");
         expect(array(rc[@"sites"]).count == 6, @"ready cam has 6 sites");
