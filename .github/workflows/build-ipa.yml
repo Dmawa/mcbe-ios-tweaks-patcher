@@ -24,6 +24,16 @@ jobs:
           echo "SDK=$SDK"
           echo "SDK=$SDK" >> "$GITHUB_ENV"
 
+      - name: Compile and run core scanner tests
+        run: |
+          set -euxo pipefail
+          xcrun clang++ \
+            -std=c++17 -fobjc-arc -fblocks -O0 -g \
+            -I core core/MCBEPatcher.mm tests/coretest.mm \
+            -framework Foundation -framework Security -lz \
+            -o /tmp/mcbe_coretest
+          /tmp/mcbe_coretest tests/fixtures
+
       - name: Compile arm64 iOS app
         run: |
           set -euxo pipefail
